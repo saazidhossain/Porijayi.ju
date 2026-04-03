@@ -1,0 +1,48 @@
+import { Heart, Search, Filter, RotateCw, Upload, LogOut } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { RouteCard } from '@/components/RouteCard';
+import { CountdownHero } from '@/components/CountdownHero';
+import { useFavorites } from '@/hooks/useFavorites';
+import { useBusCountdown } from '@/hooks/useBusCountdown';
+import { useAuth } from '@/_core/hooks/useAuth';
+import { getLoginUrl } from '@/const';
+import busScheduleData from '@/data/busSchedule.json';
+
+/**
+ * JU Bus Tracker - Home Page (Full-Stack Version)
+ * 
+ * Features:
+ * - Real-time bus countdown timers
+ * - User authentication
+ * - File upload for schedules
+ * - Favorite routes management
+ * - Search and filtering
+ */
+
+export default function Home() {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeTab, setActiveTab] = useState('all');
+  const [nextBusOverall, setNextBusOverall] = useState<{ bus: any; route: any }>({
+    bus: null,
+    route: null,
+  });
+  const { favorites, toggleFavorite, isFavorite, isLoaded } = useFavorites();
+  const { user, logout, isAuthenticated } = useAuth();
+
+  // Get countdown for first route to trigger updates
+  const firstRoute = busScheduleData.routes[0];
+  const { nextBus: firstNextBus } = useBusCountdown(firstRoute?.departures || []);
+
+  // Find the next bus overall
+  useEffect(() => {
+    let earliest: any = null;
+    let earliestRoute: any = null;
+
+    busScheduleData.routes.forEach((route) => {
+      // Parse departures to find next bus
+      const now = new Date();
+      const currentHours = now.getHours();
+      const currentMinutes = now.getMinutes();
+      const currentTimeInMinutes = currentHours * 60 + currentMinutes;

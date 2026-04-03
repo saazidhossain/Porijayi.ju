@@ -1,0 +1,173 @@
+import { useState } from 'react';
+import { Upload, X, AlertCircle } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { toast } from 'sonner';
+
+interface FileUploadDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  description?: string;
+  onUpload: (file: File, description?: string) => Promise<void>;
+  acceptedTypes?: string;
+  maxSizeMB?: number;
+}
+
+export function FileUploadDialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  onUpload,
+  acceptedTypes = ".pdf,.csv,.xlsx,.png,.jpg",
+  maxSizeMB = 10,
+}: FileUploadDialogProps) {
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [fileDescription, setFileDescription] = useState('');
+  const [isUploading, setIsUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Validate file size
+    const fileSizeMB = file.size / (1024 * 1024);
+    if (fileSizeMB > maxSizeMB) {
+      setError(`File size exceeds ${maxSizeMB}MB limit`);
+      setSelectedFile(null);
+      return;
+    }
+
+    setError(null);
+    setSelectedFile(file);
+  };
+
+  const handleUpload = async () => {
+    if (!selectedFile) {
+      setError('Please select a file');
+      return;
+    }
+
+    try {
+      setIsUploading(true);
+      setError(null);
+      await onUpload(selectedFile, fileDescription);
+      
+      // Reset form
+      setSelectedFile(null);
+      setFileDescription('');
+      onOpenChange(false);
+      toast.success('File uploaded successfully');
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Upload failed';
+      setError(errorMessage);
+      toast.error(errorMessage);
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleClose = () => {
+    setSelectedFile(null);
+    setFileDescription('');
+    setError(null);
+    onOpenChange(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={handleClose}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          {description && <DialogDescription>{description}</DialogDescription>}
+        </DialogHeader>
+
+        <div className="space-y-4">
+          {/* File Input */}
+          <div className="space-y-2">
+            <label className="block text-sm font-medium text-foreground">
+              Select File
+            </label>
+            <div className="relative">
+              <input
+                type="file"
+                accept={acceptedTypes}
+                onChange={handleFileSelect}
+                disabled={isUploading}
+                className="hidden"
+                id="file-input"
+              />
+              <label
+                htmlFor="file-input"
+                className="flex items-center justify-center gap-2 rounded-lg border-2 border-dashed border-border bg-card p-6 cursor-pointer hover:bg-accent/5 transition-colors"
+              >
+                <Upload className="h-5 w-5 text-muted-foreground" />
+                <div className="text-center">
+                  <p className="text-sm font-medium text-foreground">
+                    {selectedFile ? selectedFile.name : 'Click to select file'}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Max size: {maxSizeMB}MB
+                  </p>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          {/* Description */}
+          <div className="space-y-2">
+            <label className="block text-sm font-medium text-foreground">
+              Description (Optional)
+            </label>
+            <Input
+              placeholder="Add a description for this file..."
+              value={fileDescription}
+              onChange={(e) => setFileDescription(e.target.value)}
+              disabled={isUploading}
+            />
+          </div>
+
+          {/* Error Message */}
+          {error && (
+            <div className="flex items-start gap-2 rounded-lg bg-destructive/10 p-3">
+              <AlertCircle className="h-5 w-5 text-destructive flex-shrink-0 mt-0.5" />
+              <p className="text-sm text-destructive">{error}</p>
+            </div>
+          )}
+
+          {/* Actions */}
+          <div className="flex gap-2 pt-4">
+            <Button
+              variant="outline"
+              onClick={handleClose}
+              disabled={isUploading}
+              className="flex-1"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleUpload}
+              disabled={!selectedFile || isUploading}
+              className="flex-1 gap-2"
+            >
+              {isUploading ? (
+                <>
+                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-background border-t-foreground" />
+                  Uploading...
+                </>
+              ) : (
+                <>
+                  <Upload className="h-4 w-4" />
+                  Upload
+                </>
+              )}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
